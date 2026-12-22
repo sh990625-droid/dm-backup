@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2인 DM 백업 뷰어</title>
+  <style>
+    :root {
+      --bg-color: #f4f5f7;
+      --chat-bg: #ffffff;
+      --text-color: #1f2328;
+      --sub-text: #6b7280;
+      --border-color: #e5e7eb;
+      --me-bubble: #ffe500;
+      --me-text: #1f2328;
+      --other-bubble: #eef0f3;
+      --other-text: #1f2328;
+      --accent: #2563eb;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif;
+      background: var(--bg-color);
+      color: var(--text-color);
+      display: flex;
+      justify-content: center;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 680px;
+      height: 100vh;
+      background: var(--chat-bg);
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--border-color);
+      border-right: 1px solid var(--border-color);
+    }
+
+    /* 상단 헤더 */
+    .header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fff;
+      z-index: 10;
+    }
+    .header-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .btn {
+      font-size: 12px;
+      padding: 6px 10px;
+      border: 1px solid var(--border-color);
+      background: #fff;
+      color: var(--text-color);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn:hover { background: #f3f4f6; }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn-primary:hover { opacity: 0.9; background: var(--accent); }
+
+    /* 설정 패널 */
+    .settings-panel {
+      display: none;
+      padding: 14px 16px;
+      background: #f9fafb;
+      border-bottom: 1px solid var(--border-color);
+      gap: 14px;
+      flex-direction: column;
+    }
+    .settings-panel.open { display: flex; }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .profile-card {
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .profile-card h4 {
+      font-size: 12px;
+      color: var(--sub-text);
+    }
+    .profile-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .avatar-preview {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #e5e7eb;
+      flex-shrink: 0;
+      border: 1px solid var(--border-color);
+    }
+    .input-sm {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    .color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--sub-text);
+    }
+    input[type="color"] {
+      width: 28px;
+      height: 22px;
+      border: none;
+      background: none;
+      cursor: pointer;
+    }
+
+    /* 채팅 영역 */
+    .chat-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #f8f9fb;
+    }
+    .date-divider {
+      text-align: center;
+      margin: 8px 0;
+    }
+    .date-divider span {
+      display: inline-block;
+      background: #e5e7eb;
+      color: #4b5563;
+      font-size: 11px;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .msg-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      position: relative;
+    }
+    .msg-row.me {
+      flex-direction: row-reverse;
+    }
+    .msg-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #d1d5db;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .msg-content {
+      display: flex;
+      flex-direction: column;
+      max-width: 72%;
+      gap: 4px;
+    }
+    .msg-row.me .msg-content {
+      align-items: flex-end;
+    }
+    .msg-name {
+      font-size: 12px;
+      color: #4b5563;
+      font-weight: 600;
+      padding: 0 2px;
+    }
+    .bubble-wrap {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .msg-row.me .bubble-wrap {
+      flex-direction: row-reverse;
+    }
+    .bubble {
+      padding: 9px 13px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.48;
+      white-space: pre-wrap;
+      word-break: break-word;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      position: relative;
+    }
+    .msg-row.other .bubble {
+      background: var(--other-bubble);
+      color: var(--other-text);
+      border-top-left-radius: 4px;
+    }
+    .msg-row.me .bubble {
+      background: var(--me-bubble);
+      color: var(--me-text);
+      border-top-right-radius: 4px;
+    }
+    .msg-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .msg-row.me .msg-meta {
+      align-items: flex-end;
+    }
+    .msg-time {
+      font-size: 10px;
+      color: var(--sub-text);
+      white-space: nowrap;
+    }
+    .msg-actions {
+      display: none;
+      gap: 4px;
+    }
+    .msg-row:hover .msg-actions {
+      display: flex;
+    }
+    .icon-btn {
+      font-size: 10px;
+      padding: 2px 5px;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #4b5563;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .icon-btn:hover { background: #f3f4f6; }
+    .icon-btn.del:hover { color: #dc2626; border-color: #fca5a5; }
+
+    /* 하단 입력창 */
+    .composer {
+      padding: 10px 14px 14px;
+      border-top: 1px solid var(--border-color);
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .composer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .sender-toggle {
+      display: flex;
+      gap: 4px;
+      background: #f3f4f6;
+      padding: 3px;
+      border-radius: 8px;
+    }
+    .sender-btn {
+      font-size: 12px;
+      padding: 5px 10px;
+      border: none;
+      background: transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      color: var(--sub-text);
+      font-weight: 600;
+    }
+    .sender-btn.active {
+      background: #fff;
+      color: var(--text-color);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+    .time-input {
+      width: 110px;
+      padding: 5px 8px;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    .composer-main {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+    textarea {
+      flex: 1;
+      resize: none;
+      min-height: 40px;
+      max-height: 120px;
+      padding: 9px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+    textarea:focus { border-color: var(--accent); }
+    .send-btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      height: 40px;
+      flex-shrink: 0;
+    }
+    .send-btn:hover { opacity: 0.9; }
+
+    .empty-state {
+      text-align: center;
+      color: var(--sub-text);
+      font-size: 13px;
+      margin: auto;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="header-title">
+        <span id="roomTitleDisplay">DM 백업</span>
+      </div>
+      <div class="header-actions">
+        <button class="btn" id="toggleSettingsBtn">⚙️ 설정</button>
+        <button class="btn" id="addDateBtn">+ 날짜선</button>
+        <button class="btn" id="exportBtn">내보내기</button>
+        <button class="btn" id="importBtn">불러오기</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" />
+      </div>
+    </div>
+
+    <div class="settings-panel" id="settingsPanel">
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span style="font-size:12px; color:var(--sub-text); white-space:nowrap;">방 제목</span>
+        <input type="text" id="roomTitleInput" class="input-sm" placeholder="예: 2026년 12월 DM 기록" />
+      </div>
+      <div class="settings-grid">
+        <!-- 상대방 -->
+        <div class="profile-card">
+          <h4>상대방 (왼쪽)</h4>
+          <div class="profile-row">
+            <img id="otherAvatarPreview" class="avatar-preview" alt="상대방 프로필" />
+            <input type="file" id="otherAvatarInput" accept="image/*" style="font-size:11px; width:100%;" />
+          </div>
+          <input type="text" id="otherNameInput" class="input-sm" placeholder="상대방 이름" />
+          <div class="color-row">
+            <span>말풍선 색</span>
+            <input type="color" id="otherColorInput" value="#eef0f3" />
+          </div>
+        </div>
+        <!-- 나 -->
+        <div class="profile-card">
+          <h4>나 (오른쪽)</h4>
+          <div class="profile-row">
+            <img id="meAvatarPreview" class="avatar-preview" alt="내 프로필" />
+            <input type="file" id="meAvatarInput" accept="image/*" style="font-size:11px; width:100%;" />
+          </div>
+          <input type="text" id="meNameInput" class="input-sm" placeholder="내 이름" />
+          <div class="color-row">
+            <span>말풍선 색</span>
+            <input type="color" id="meColorInput" value="#ffe500" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-area" id="chatArea"></div>
+
+    <div class="composer">
+      <div class="composer-top">
+        <div class="sender-toggle">
+          <button class="sender-btn" id="btnSenderOther">상대방</button>
+          <button class="sender-btn active" id="btnSenderMe">나</button>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <input type="text" id="timeInput" class="time-input" placeholder="시간 (예: 14:20)" />
+        </div>
+      </div>
+      <div class="composer-main">
+        <textarea id="msgInput" rows="1" placeholder="메시지 입력 (Enter 전송 / Shift+Enter 줄바꿈 / Tab 화자 전환)"></textarea>
+        <button class="send-btn" id="sendBtn">전송</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "dm_backup_widget_v1";
+
+    const DEFAULT_AVATAR_OTHER = "data:image/svg+xml;utf8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#cbd5e1"/><circle cx="40" cy="30" r="14" fill="#fff"/><path d="M16 70c4-16 44-16 48 0" fill="#fff"/></svg>`
+    );
+    const DEFAULT_AVATAR_ME = "data:image/svg+xml;utf8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#93c5fd"/><circle cx="40" cy="30" r="14" fill="#fff"/><path d="M16 70c4-16 44-16 48 0" fill="#fff"/></svg>`
+    );
+
+    const defaultState = {
+      roomTitle: "DM 백업",
+      profiles: {
+        other: { name: "상대방", avatar: DEFAULT_AVATAR_OTHER, color: "#eef0f3" },
+        me: { name: "나", avatar: DEFAULT_AVATAR_ME, color: "#ffe500" }
+      },
+      messages: []
+    };
+
+    let state = loadState();
+    let currentSender = "me";
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(defaultState),
+          ...parsed,
+          profiles: {
+            other: { ...defaultState.profiles.other, ...(parsed.profiles?.other || {}) },
+            me: { ...defaultState.profiles.me, ...(parsed.profiles?.me || {}) }
+          },
+          messages: Array.isArray(parsed.messages) ? parsed.messages : []
+        };
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    const els = {
+      roomTitleDisplay: document.getElementById("roomTitleDisplay"),
+      roomTitleInput: document.getElementById("roomTitleInput"),
+      settingsPanel: document.getElementById("settingsPanel"),
+      toggleSettingsBtn: document.getElementById("toggleSettingsBtn"),
+      otherAvatarPreview: document.getElementById("otherAvatarPreview"),
+      otherAvatarInput: document.getElementById("otherAvatarInput"),
+      otherNameInput: document.getElementById("otherNameInput"),
+      otherColorInput: document.getElementById("otherColorInput"),
+      meAvatarPreview: document.getElementById("meAvatarPreview"),
+      meAvatarInput: document.getElementById("meAvatarInput"),
+      meNameInput: document.getElementById("meNameInput"),
+      meColorInput: document.getElementById("meColorInput"),
+      chatArea: document.getElementById("chatArea"),
+      btnSenderOther: document.getElementById("btnSenderOther"),
+      btnSenderMe: document.getElementById("btnSenderMe"),
+      timeInput: document.getElementById("timeInput"),
+      msgInput: document.getElementById("msgInput"),
+      sendBtn: document.getElementById("sendBtn"),
+      addDateBtn: document.getElementById("addDateBtn"),
+      exportBtn: document.getElementById("exportBtn"),
+      importBtn: document.getElementById("importBtn"),
+      importFile: document.getElementById("importFile")
+    };
+
+    function applyTheme() {
+      document.documentElement.style.setProperty("--other-bubble", state.profiles.other.color);
+      document.documentElement.style.setProperty("--me-bubble", state.profiles.me.color);
+    }
+
+    function syncUI() {
+      els.roomTitleDisplay.textContent = state.roomTitle || "DM 백업";
+      els.roomTitleInput.value = state.roomTitle || "";
+
+      els.otherAvatarPreview.src = state.profiles.other.avatar || DEFAULT_AVATAR_OTHER;
+      els.otherNameInput.value = state.profiles.other.name;
+      els.otherColorInput.value = state.profiles.other.color;
+
+      els.meAvatarPreview.src = state.profiles.me.avatar || DEFAULT_AVATAR_ME;
+      els.meNameInput.value = state.profiles.me.name;
+      els.meColorInput.value = state.profiles.me.color;
+
+      els.btnSenderOther.textContent = state.profiles.other.name || "상대방";
+      els.btnSenderMe.textContent = state.profiles.me.name || "나";
+
+      applyTheme();
+      renderMessages();
+    }
+
+    function renderMessages() {
+      els.chatArea.innerHTML = "";
+      if (state.messages.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.innerHTML = "아직 기록된 대화가 없습니다.<br>상단 <b>⚙️ 설정</b>에서 프로필 사진과 이름을 바꾼 뒤 아래에서 입력해 보세요.";
+        els.chatArea.appendChild(empty);
+        return;
+      }
+
+      state.messages.forEach((msg, index) => {
+        if (msg.type === "date") {
+          const div = document.createElement("div");
+          div.className = "date-divider";
+          const span = document.createElement("span");
+          span.textContent = msg.text;
+          span.title = "클릭해서 삭제";
+          span.style.cursor = "pointer";
+          span.onclick = () => {
+            if (confirm("이 날짜 구분선을 삭제할까요?")) {
+              state.messages.splice(index, 1);
+              saveState();
+              renderMessages();
+            }
+          };
+          div.appendChild(span);
+          els.chatArea.appendChild(div);
+          return;
+        }
+
+        const profile = state.profiles[msg.sender] || state.profiles.other;
+        const row = document.createElement("div");
+        row.className = `msg-row ${msg.sender}`;
+
+        const avatar = document.createElement("img");
+        avatar.className = "msg-avatar";
+        avatar.src = profile.avatar || (msg.sender === "me" ? DEFAULT_AVATAR_ME : DEFAULT_AVATAR_OTHER);
+
+        const content = document.createElement("div");
+        content.className = "msg-content";
+
+        const name = document.createElement("div");
+        name.className = "msg-name";
+        name.textContent = profile.name;
+
+        const wrap = document.createElement("div");
+        wrap.className = "bubble-wrap";
+
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+        bubble.textContent = msg.text;
+
+        const meta = document.createElement("div");
+        meta.className = "msg-meta";
+
+        if (msg.time) {
+          const time = document.createElement("div");
+          time.className = "msg-time";
+          time.textContent = msg.time;
+          meta.appendChild(time);
+        }
+
+        const actions = document.createElement("div");
+        actions.className = "msg-actions";
+
+        const editBtn = document.createElement("button");
+        editBtn.className = "icon-btn";
+        editBtn.textContent = "수정";
+        editBtn.onclick = () => {
+          const updated = prompt("메시지 내용을 수정하세요:", msg.text);
+          if (updated !== null && updated.trim() !== "") {
+            state.messages[index].text = updated;
+            saveState();
+            renderMessages();
+          }
+        };
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "icon-btn del";
+        delBtn.textContent = "삭제";
+        delBtn.onclick = () => {
+          if (confirm("이 메시지를 삭제할까요?")) {
+            state.messages.splice(index, 1);
+            saveState();
+            renderMessages();
+          }
+        };
+
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+        meta.appendChild(actions);
+
+        wrap.appendChild(bubble);
+        wrap.appendChild(meta);
+
+        content.appendChild(name);
+        content.appendChild(wrap);
+
+        row.appendChild(avatar);
+        row.appendChild(content);
+
+        els.chatArea.appendChild(row);
+      });
+
+      els.chatArea.scrollTop = els.chatArea.scrollHeight;
+    }
+
+    function setSender(sender) {
+      currentSender = sender;
+      els.btnSenderOther.classList.toggle("active", sender === "other");
+      els.btnSenderMe.classList.toggle("active", sender === "me");
+    }
+
+    function sendMessage() {
+      const text = els.msgInput.value.trim();
+      if (!text) return;
+      const customTime = els.timeInput.value.trim();
+
+      state.messages.push({
+        id: Date.now() + Math.random().toString(36).slice(2, 6),
+        type: "msg",
+        sender: currentSender,
+        text,
+        time: customTime
+      });
+
+      els.msgInput.value = "";
+      els.msgInput.style.height = "40px";
+      saveState();
+      renderMessages();
+      els.msgInput.focus();
+    }
+
+    // 이벤트 연결
+    els.toggleSettingsBtn.onclick = () => {
+      els.settingsPanel.classList.toggle("open");
+    };
+
+    els.roomTitleInput.oninput = (e) => {
+      state.roomTitle = e.target.value;
+      els.roomTitleDisplay.textContent = state.roomTitle || "DM 백업";
+      saveState();
+    };
+
+    els.otherNameInput.oninput = (e) => {
+      state.profiles.other.name = e.target.value;
+      saveState();
+      syncUI();
+    };
+    els.meNameInput.oninput = (e) => {
+      state.profiles.me.name = e.target.value;
+      saveState();
+      syncUI();
+    };
+
+    els.otherColorInput.oninput = (e) => {
+      state.profiles.other.color = e.target.value;
+      saveState();
+      applyTheme();
+    };
+    els.meColorInput.oninput = (e) => {
+      state.profiles.me.color = e.target.value;
+      saveState();
+      applyTheme();
+    };
+
+    function bindAvatarUpload(inputEl, key) {
+      inputEl.onchange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.profiles[key].avatar = reader.result;
+          saveState();
+          syncUI();
+        };
+        reader.readAsDataURL(file);
+      };
+    }
+    bindAvatarUpload(els.otherAvatarInput, "other");
+    bindAvatarUpload(els.meAvatarInput, "me");
+
+    els.btnSenderOther.onclick = () => setSender("other");
+    els.btnSenderMe.onclick = () => setSender("me");
+    els.sendBtn.onclick = sendMessage;
+
+    els.msgInput.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        setSender(currentSender === "me" ? "other" : "me");
+      } else if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    els.msgInput.addEventListener("input", () => {
+      els.msgInput.style.height = "auto";
+      els.msgInput.style.height = Math.min(els.msgInput.scrollHeight, 120) + "px";
+    });
+
+    els.addDateBtn.onclick = () => {
+      const today = new Date().toLocaleDateString("ko-KR", {
+        year: "numeric", month: "long", day: "numeric", weekday: "short"
+      });
+      const label = prompt("표시할 날짜를 입력하세요:", today);
+      if (label && label.trim()) {
+        state.messages.push({
+          id: Date.now().toString(),
+          type: "date",
+          text: label.trim()
+        });
+        saveState();
+        renderMessages();
+      }
+    };
+
+    els.exportBtn.onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(state.roomTitle || "dm-backup").replace(/\s+/g, "_")}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    els.importBtn.onclick = () => els.importFile.click();
+    els.importFile.onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          state = imported;
+          saveState();
+          syncUI();
+        } catch {
+          alert("올바른 JSON 백업 파일이 아닙니다.");
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    syncUI();
+  </script>
+</body>
+</html>
